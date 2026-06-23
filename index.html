@@ -1,0 +1,1431 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>IIT Grind — Fitness Tracker</title>
+<style>
+  :root {
+    --red: #E8000D;
+    --maroon: #6B0010;
+    --dark: #0A0005;
+    --darker: #050002;
+    --white: #FFFFFF;
+    --off-white: #F5E6E8;
+    --glow-red: rgba(232, 0, 13, 0.55);
+    --glow-soft: rgba(232, 0, 13, 0.2);
+    --card-bg: rgba(30, 0, 8, 0.85);
+    --card-border: rgba(232, 0, 13, 0.25);
+    --text-muted: rgba(255, 255, 255, 0.5);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+  body {
+    font-family: 'Segoe UI', system-ui, sans-serif;
+    background: var(--darker);
+    color: var(--white);
+    min-height: 100vh;
+    max-width: 430px;
+    margin: 0 auto;
+    overflow-x: hidden;
+    position: relative;
+  }
+
+  /* Ambient glow background */
+  body::before {
+    content: '';
+    position: fixed;
+    top: -30%;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 300px;
+    height: 300px;
+    background: radial-gradient(circle, rgba(107,0,16,0.4) 0%, transparent 70%);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* ========= SCREENS ========= */
+  .screen { display: none; flex-direction: column; min-height: 100vh; position: relative; z-index: 1; }
+  .screen.active { display: flex; }
+
+  /* ========= NAV ========= */
+  nav {
+    position: fixed;
+    bottom: 0;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 100%;
+    max-width: 430px;
+    background: rgba(10,0,5,0.97);
+    border-top: 1px solid var(--card-border);
+    display: flex;
+    z-index: 100;
+    backdrop-filter: blur(12px);
+  }
+  .nav-btn {
+    flex: 1;
+    padding: 12px 0 16px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    background: none;
+    border: none;
+    color: var(--text-muted);
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 1.2px;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: color 0.2s;
+  }
+  .nav-btn.active { color: var(--red); }
+  .nav-btn svg { width: 22px; height: 22px; }
+  .nav-btn.active svg path, .nav-btn.active svg rect, .nav-btn.active svg circle { stroke: var(--red); }
+
+  /* ========= HEADINGS ========= */
+  .screen-header {
+    padding: 52px 20px 16px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .screen-title {
+    font-size: 28px;
+    font-weight: 800;
+    letter-spacing: -0.5px;
+  }
+  .screen-title span { color: var(--red); }
+
+  /* ========= CARDS ========= */
+  .card {
+    background: var(--card-bg);
+    border: 1px solid var(--card-border);
+    border-radius: 16px;
+    padding: 16px;
+    margin: 0 16px 12px;
+    position: relative;
+    overflow: hidden;
+  }
+  .card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, rgba(232,0,13,0.5), transparent);
+  }
+
+  /* ========= HOME ========= */
+  #home-screen { padding-bottom: 80px; }
+
+  /* Streak card */
+  .streak-card {
+    background: linear-gradient(135deg, var(--maroon) 0%, #3a0008 100%);
+    border: 1px solid var(--red);
+    border-radius: 20px;
+    margin: 16px;
+    padding: 24px;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    box-shadow: 0 0 32px var(--glow-red), inset 0 1px 0 rgba(255,255,255,0.1);
+    position: relative;
+    overflow: hidden;
+  }
+  .streak-card::after {
+    content: '';
+    position: absolute;
+    right: -20px; top: -20px;
+    width: 120px; height: 120px;
+    background: radial-gradient(circle, rgba(232,0,13,0.15), transparent);
+    border-radius: 50%;
+  }
+  .streak-fire { font-size: 52px; line-height: 1; filter: drop-shadow(0 0 12px #ff4400); }
+  .streak-info { flex: 1; }
+  .streak-number {
+    font-size: 52px;
+    font-weight: 900;
+    line-height: 1;
+    color: var(--white);
+    text-shadow: 0 0 20px var(--glow-red);
+  }
+  .streak-label { font-size: 13px; color: rgba(255,255,255,0.7); letter-spacing: 1px; text-transform: uppercase; margin-top: 4px; }
+  .streak-sub { font-size: 11px; color: rgba(255,255,255,0.4); margin-top: 4px; }
+
+  /* Section titles */
+  .section-label {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: var(--red);
+    margin: 20px 20px 10px;
+  }
+
+  /* Today summary card */
+  .today-card {
+    background: var(--card-bg);
+    border: 1px solid var(--card-border);
+    border-radius: 16px;
+    margin: 0 16px 12px;
+    padding: 16px;
+  }
+  .today-day { font-size: 12px; color: var(--text-muted); letter-spacing: 1px; text-transform: uppercase; }
+  .today-status { font-size: 20px; font-weight: 700; margin-top: 4px; }
+  .today-workouts { font-size: 13px; color: var(--text-muted); margin-top: 6px; }
+
+  /* Motivational quote */
+  .quote-card {
+    background: rgba(107,0,16,0.2);
+    border: 1px solid rgba(107,0,16,0.5);
+    border-radius: 14px;
+    margin: 0 16px 12px;
+    padding: 16px;
+    font-style: italic;
+    font-size: 14px;
+    color: rgba(255,255,255,0.7);
+    line-height: 1.6;
+  }
+  .quote-card span { color: var(--red); font-style: normal; font-weight: 700; display: block; margin-top: 8px; font-size: 12px; }
+
+  /* ========= SCHED ========= */
+  #sched-screen { padding-bottom: 80px; }
+
+  .day-scroll-bar {
+    display: flex;
+    gap: 8px;
+    padding: 12px 16px;
+    overflow-x: auto;
+    scrollbar-width: none;
+    position: sticky;
+    top: 0;
+    background: rgba(5,0,2,0.95);
+    backdrop-filter: blur(12px);
+    z-index: 10;
+    border-bottom: 1px solid var(--card-border);
+  }
+  .day-scroll-bar::-webkit-scrollbar { display: none; }
+
+  .day-pill {
+    flex-shrink: 0;
+    width: 40px;
+    height: 56px;
+    border-radius: 12px;
+    border: 1.5px solid var(--card-border);
+    background: var(--card-bg);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .day-pill.active {
+    background: var(--red);
+    border-color: var(--red);
+    box-shadow: 0 0 16px var(--glow-red);
+  }
+  .day-pill.off-day { border-color: rgba(107,0,16,0.6); }
+  .day-pill .day-letter { font-size: 13px; font-weight: 800; }
+  .day-pill .day-dot { width: 5px; height: 5px; border-radius: 50%; background: var(--text-muted); }
+  .day-pill.has-workouts .day-dot { background: var(--red); }
+  .day-pill.active .day-dot { background: white; }
+  .day-pill.off-day .day-dot { background: var(--maroon); }
+
+  .sched-day-content { padding: 16px 0 0; }
+
+  .sched-day-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 16px 12px;
+  }
+  .sched-day-title { font-size: 20px; font-weight: 800; }
+
+  .off-day-toggle {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+    color: var(--text-muted);
+    cursor: pointer;
+  }
+  .toggle-switch {
+    width: 36px;
+    height: 20px;
+    background: rgba(255,255,255,0.1);
+    border-radius: 10px;
+    position: relative;
+    transition: background 0.2s;
+  }
+  .toggle-switch.on { background: var(--maroon); border: 1px solid var(--red); }
+  .toggle-switch::after {
+    content: '';
+    position: absolute;
+    left: 3px; top: 3px;
+    width: 14px; height: 14px;
+    border-radius: 50%;
+    background: white;
+    transition: transform 0.2s;
+  }
+  .toggle-switch.on::after { transform: translateX(16px); }
+
+  /* Workout card in sched */
+  .sched-workout-card {
+    background: var(--card-bg);
+    border: 1px solid var(--card-border);
+    border-radius: 16px;
+    margin: 0 16px 12px;
+    padding: 14px;
+    position: relative;
+  }
+  .sched-workout-name {
+    font-size: 16px;
+    font-weight: 700;
+    margin-bottom: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .sched-workout-name input {
+    background: none;
+    border: none;
+    color: var(--white);
+    font-size: 16px;
+    font-weight: 700;
+    width: 170px;
+    outline: none;
+    font-family: inherit;
+  }
+  .delete-btn {
+    background: none;
+    border: none;
+    color: rgba(232,0,13,0.5);
+    cursor: pointer;
+    font-size: 18px;
+    padding: 0 4px;
+    line-height: 1;
+  }
+  .delete-btn:hover { color: var(--red); }
+
+  .sched-row {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 8px;
+  }
+  .sched-field {
+    flex: 1;
+    background: rgba(255,255,255,0.05);
+    border: 1px solid rgba(255,255,255,0.1);
+    border-radius: 10px;
+    padding: 8px 10px;
+  }
+  .sched-field label { font-size: 10px; color: var(--text-muted); letter-spacing: 1px; text-transform: uppercase; display: block; margin-bottom: 4px; }
+  .sched-field input {
+    background: none;
+    border: none;
+    color: var(--white);
+    font-size: 15px;
+    font-weight: 600;
+    width: 100%;
+    outline: none;
+    font-family: inherit;
+  }
+
+  .last-week-info {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 8px;
+  }
+  .lw-chip {
+    flex: 1;
+    background: rgba(107,0,16,0.3);
+    border: 1px solid rgba(107,0,16,0.5);
+    border-radius: 8px;
+    padding: 6px 8px;
+    text-align: center;
+  }
+  .lw-chip .lw-label { font-size: 9px; color: var(--text-muted); letter-spacing: 1px; text-transform: uppercase; }
+  .lw-chip .lw-val { font-size: 14px; font-weight: 700; color: rgba(255,255,255,0.8); margin-top: 2px; }
+
+  .note-field {
+    background: rgba(255,255,255,0.04);
+    border: 1px solid rgba(255,255,255,0.08);
+    border-radius: 10px;
+    padding: 8px 10px;
+    margin-bottom: 0;
+  }
+  .note-field label { font-size: 10px; color: var(--text-muted); letter-spacing: 1px; text-transform: uppercase; display: block; margin-bottom: 4px; }
+  .note-field textarea {
+    background: none;
+    border: none;
+    color: rgba(255,255,255,0.8);
+    font-size: 13px;
+    width: 100%;
+    outline: none;
+    resize: none;
+    font-family: inherit;
+    line-height: 1.5;
+    min-height: 40px;
+  }
+
+  .add-workout-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    margin: 4px 16px 12px;
+    padding: 14px;
+    background: rgba(232,0,13,0.1);
+    border: 1.5px dashed rgba(232,0,13,0.4);
+    border-radius: 14px;
+    color: var(--red);
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+    letter-spacing: 0.5px;
+    transition: all 0.2s;
+  }
+  .add-workout-btn:hover { background: rgba(232,0,13,0.15); border-color: var(--red); }
+
+  /* ========= WORKOUT SCREEN ========= */
+  #workout-screen { padding-bottom: 80px; }
+
+  /* Stopwatch bar */
+  .stopwatch-bar {
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    background: rgba(5,0,2,0.97);
+    backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--card-border);
+    padding: 12px 16px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .stopwatch-display {
+    font-size: 28px;
+    font-weight: 900;
+    font-variant-numeric: tabular-nums;
+    color: var(--white);
+    letter-spacing: 2px;
+    flex: 1;
+    text-shadow: 0 0 10px var(--glow-red);
+  }
+
+  .sw-btn {
+    width: 36px; height: 36px;
+    border-radius: 50%;
+    border: none;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 14px;
+    flex-shrink: 0;
+    transition: all 0.2s;
+  }
+  .sw-play { background: var(--red); color: white; box-shadow: 0 0 12px var(--glow-red); }
+  .sw-reset { background: rgba(255,255,255,0.08); color: var(--text-muted); }
+
+  /* Music player icon */
+  .music-icon-btn {
+    width: 36px; height: 36px;
+    border-radius: 50%;
+    background: rgba(107,0,16,0.4);
+    border: 1.5px solid rgba(107,0,16,0.7);
+    color: var(--off-white);
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 16px;
+    flex-shrink: 0;
+    transition: all 0.2s;
+    position: relative;
+  }
+  .music-icon-btn.playing { border-color: var(--red); box-shadow: 0 0 10px var(--glow-red); color: var(--red); }
+
+  /* Music player panel */
+  .music-panel {
+    display: none;
+    background: rgba(15,0,5,0.98);
+    border-bottom: 1px solid var(--card-border);
+    padding: 14px 16px;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .music-panel.open { display: flex; }
+
+  .music-title {
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: var(--red);
+  }
+  .music-track-name {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--white);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .music-controls {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .music-btn {
+    background: none;
+    border: none;
+    color: var(--white);
+    cursor: pointer;
+    font-size: 20px;
+    padding: 4px;
+    transition: color 0.2s;
+  }
+  .music-btn:hover { color: var(--red); }
+  .music-upload-label {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    background: rgba(255,255,255,0.06);
+    border: 1px solid rgba(255,255,255,0.12);
+    border-radius: 8px;
+    padding: 7px 12px;
+    font-size: 12px;
+    color: var(--text-muted);
+    cursor: pointer;
+    margin-left: auto;
+    transition: all 0.2s;
+  }
+  .music-upload-label:hover { border-color: var(--red); color: var(--white); }
+  #music-file-input { display: none; }
+
+  .music-progress-bar {
+    width: 100%;
+    height: 3px;
+    background: rgba(255,255,255,0.1);
+    border-radius: 2px;
+    cursor: pointer;
+    position: relative;
+  }
+  .music-progress-fill {
+    height: 100%;
+    background: var(--red);
+    border-radius: 2px;
+    box-shadow: 0 0 6px var(--glow-red);
+    width: 0%;
+    transition: width 0.5s linear;
+  }
+
+  /* Workout list in workout screen */
+  .workout-day-label {
+    font-size: 13px;
+    color: var(--text-muted);
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    padding: 12px 20px 6px;
+  }
+
+  .active-workout-card {
+    background: var(--card-bg);
+    border: 1px solid var(--card-border);
+    border-radius: 16px;
+    margin: 0 16px 14px;
+    overflow: hidden;
+  }
+  .active-workout-card::before {
+    content: '';
+    display: block;
+    height: 3px;
+    background: linear-gradient(90deg, var(--maroon), var(--red));
+  }
+
+  .awc-header { padding: 12px 14px 10px; }
+  .awc-name { font-size: 17px; font-weight: 800; margin-bottom: 6px; }
+  .awc-meta {
+    display: flex;
+    gap: 8px;
+  }
+  .awc-chip {
+    background: rgba(107,0,16,0.3);
+    border: 1px solid rgba(107,0,16,0.5);
+    border-radius: 6px;
+    padding: 4px 8px;
+    font-size: 11px;
+    color: rgba(255,255,255,0.7);
+  }
+  .awc-chip strong { color: var(--red); }
+
+  .awc-counters {
+    display: flex;
+    gap: 10px;
+    padding: 0 14px 10px;
+    align-items: center;
+  }
+  .counter-group { display: flex; flex-direction: column; gap: 4px; flex: 1; }
+  .counter-label { font-size: 10px; color: var(--text-muted); letter-spacing: 1px; text-transform: uppercase; }
+  .counter-row { display: flex; align-items: center; gap: 8px; }
+  .counter-btn {
+    width: 32px; height: 32px;
+    border-radius: 8px;
+    border: 1.5px solid var(--card-border);
+    background: rgba(255,255,255,0.05);
+    color: var(--white);
+    font-size: 18px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.15s;
+    line-height: 1;
+  }
+  .counter-btn:active { background: var(--red); border-color: var(--red); transform: scale(0.92); }
+  .counter-value {
+    font-size: 22px;
+    font-weight: 800;
+    min-width: 32px;
+    text-align: center;
+    color: var(--white);
+  }
+
+  /* Sets capsules */
+  .awc-sets { padding: 0 14px 12px; }
+  .sets-title { font-size: 10px; color: var(--text-muted); letter-spacing: 1px; text-transform: uppercase; margin-bottom: 8px; }
+  .set-capsule {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: rgba(107,0,16,0.2);
+    border: 1px solid rgba(107,0,16,0.35);
+    border-radius: 8px;
+    padding: 6px 10px;
+    margin-bottom: 6px;
+    font-size: 13px;
+    animation: slideDown 0.2s ease;
+  }
+  @keyframes slideDown { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: translateY(0); } }
+  .set-capsule .set-num { color: var(--red); font-weight: 700; min-width: 42px; font-size: 12px; }
+  .set-reps-input {
+    background: none;
+    border: none;
+    border-bottom: 1px solid rgba(255,255,255,0.15);
+    color: var(--white);
+    font-size: 14px;
+    font-weight: 600;
+    width: 50px;
+    outline: none;
+    text-align: center;
+    font-family: inherit;
+    padding: 2px 0;
+  }
+  .set-reps-label { font-size: 11px; color: var(--text-muted); }
+
+  /* End workout */
+  .end-workout-section { padding: 8px 16px 20px; }
+  .end-workout-btn {
+    width: 100%;
+    padding: 16px;
+    background: linear-gradient(135deg, var(--maroon), var(--red));
+    border: none;
+    border-radius: 14px;
+    color: var(--white);
+    font-size: 16px;
+    font-weight: 800;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    cursor: pointer;
+    box-shadow: 0 4px 24px var(--glow-red);
+    transition: all 0.2s;
+  }
+  .end-workout-btn:active { transform: scale(0.97); }
+
+  /* Empty state */
+  .empty-state {
+    text-align: center;
+    padding: 48px 24px;
+    color: var(--text-muted);
+  }
+  .empty-state .big-icon { font-size: 48px; margin-bottom: 16px; }
+  .empty-state h3 { font-size: 18px; font-weight: 700; color: rgba(255,255,255,0.6); margin-bottom: 8px; }
+  .empty-state p { font-size: 14px; line-height: 1.6; }
+
+  /* ========= MODALS / TOASTS ========= */
+  .toast {
+    position: fixed;
+    top: 24px;
+    left: 50%;
+    transform: translateX(-50%) translateY(-80px);
+    background: var(--red);
+    color: white;
+    padding: 12px 24px;
+    border-radius: 40px;
+    font-size: 14px;
+    font-weight: 700;
+    z-index: 9999;
+    box-shadow: 0 4px 24px var(--glow-red);
+    transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+    white-space: nowrap;
+    max-width: 90vw;
+    text-align: center;
+  }
+  .toast.show { transform: translateX(-50%) translateY(0); }
+
+  /* Scrollbar */
+  ::-webkit-scrollbar { width: 0; height: 0; }
+
+  /* Pulse animation for active streak */
+  @keyframes pulse-glow {
+    0%, 100% { box-shadow: 0 0 24px var(--glow-red), inset 0 1px 0 rgba(255,255,255,0.1); }
+    50% { box-shadow: 0 0 48px rgba(232,0,13,0.7), inset 0 1px 0 rgba(255,255,255,0.1); }
+  }
+  .streak-card { animation: pulse-glow 3s ease-in-out infinite; }
+
+  /* Home header */
+  .home-header {
+    padding: 52px 20px 8px;
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+  }
+  .home-greeting { font-size: 13px; color: var(--text-muted); letter-spacing: 1px; text-transform: uppercase; }
+  .home-title { font-size: 32px; font-weight: 900; letter-spacing: -1px; margin-top: 4px; }
+  .home-title span { color: var(--red); }
+  .iit-badge {
+    background: rgba(107,0,16,0.3);
+    border: 1px solid rgba(107,0,16,0.6);
+    border-radius: 8px;
+    padding: 6px 10px;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    color: rgba(255,255,255,0.6);
+  }
+</style>
+</head>
+<body>
+
+<!-- ===== HOME SCREEN ===== -->
+<div id="home-screen" class="screen active">
+  <div class="home-header">
+    <div>
+      <div class="home-greeting">Today's mission</div>
+      <div class="home-title">IIT <span>Grind</span></div>
+    </div>
+    <div class="iit-badge">IIT-B '26</div>
+  </div>
+
+  <!-- Streak Card -->
+  <div class="streak-card">
+    <div class="streak-fire">🔥</div>
+    <div class="streak-info">
+      <div class="streak-number" id="streak-count">0</div>
+      <div class="streak-label">Day Streak</div>
+      <div class="streak-sub" id="streak-sub">Start your first workout!</div>
+    </div>
+  </div>
+
+  <div class="section-label">TODAY</div>
+  <div class="today-card" id="today-card">
+    <div class="today-day" id="today-day-label">—</div>
+    <div class="today-status" id="today-status">No workouts scheduled</div>
+    <div class="today-workouts" id="today-workouts-list">Go to Schedule to add workouts.</div>
+  </div>
+
+  <div class="section-label">MIND & BODY</div>
+  <div class="quote-card" id="daily-quote">
+    "The gates of IIT Bombay don't open for the weak. Every rep you do today is a brick in the wall they can't climb."
+    <span>— Your Future Self</span>
+  </div>
+</div>
+
+<!-- ===== SCHED SCREEN ===== -->
+<div id="sched-screen" class="screen">
+  <div class="screen-header">
+    <div class="screen-title">Sched<span>ule</span></div>
+  </div>
+
+  <div class="day-scroll-bar" id="day-scroll-bar">
+    <!-- Days injected by JS -->
+  </div>
+
+  <div class="sched-day-content" id="sched-day-content">
+    <!-- Content injected by JS -->
+  </div>
+</div>
+
+<!-- ===== WORKOUT SCREEN ===== -->
+<div id="workout-screen" class="screen">
+  <!-- Stopwatch bar -->
+  <div class="stopwatch-bar">
+    <div class="stopwatch-display" id="sw-display">00:00:00</div>
+    <button class="sw-btn sw-play" id="sw-toggle" onclick="toggleStopwatch()">▶</button>
+    <button class="sw-btn sw-reset" onclick="resetStopwatch()">↺</button>
+    <button class="music-icon-btn" id="music-icon-btn" onclick="toggleMusicPanel()">♪</button>
+  </div>
+
+  <!-- Music Panel -->
+  <div class="music-panel" id="music-panel">
+    <div class="music-title">🎵 Music</div>
+    <div class="music-track-name" id="music-track-name">No track loaded</div>
+    <div class="music-controls">
+      <button class="music-btn" onclick="prevTrack()">⏮</button>
+      <button class="music-btn" id="music-play-btn" onclick="toggleMusic()">▶</button>
+      <button class="music-btn" onclick="nextTrack()">⏭</button>
+      <label class="music-upload-label" for="music-file-input">
+        ＋ Add Songs
+      </label>
+      <input type="file" id="music-file-input" accept="audio/*" multiple onchange="loadMusicFiles(event)">
+    </div>
+    <div class="music-progress-bar" id="music-progress-bar" onclick="seekMusic(event)">
+      <div class="music-progress-fill" id="music-progress-fill"></div>
+    </div>
+  </div>
+
+  <div class="workout-day-label" id="workout-day-label">— Workouts</div>
+
+  <div id="workout-list">
+    <!-- Workout cards injected by JS -->
+  </div>
+
+  <div class="end-workout-section">
+    <button class="end-workout-btn" onclick="endWorkout()">✓ End Workout &amp; Save</button>
+  </div>
+</div>
+
+<!-- ===== NAV ===== -->
+<nav>
+  <button class="nav-btn active" id="nav-home" onclick="showScreen('home')">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/>
+    </svg>
+    Home
+  </button>
+  <button class="nav-btn" id="nav-sched" onclick="showScreen('sched')">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/>
+    </svg>
+    Sched
+  </button>
+  <button class="nav-btn" id="nav-workout" onclick="showScreen('workout')">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M6 4v16M18 4v16M2 12h4M18 12h4M6 8h12M6 16h12"/>
+    </svg>
+    Workout
+  </button>
+</nav>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<audio id="audio-player"></audio>
+
+<script>
+// =============================================
+// DATA LAYER — localStorage
+// =============================================
+const DAYS = ['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];
+const DAY_SHORT = ['M','T','W','T','F','S','S'];
+
+function getData() {
+  try { return JSON.parse(localStorage.getItem('iit_grind') || '{}'); } catch(e) { return {}; }
+}
+function saveData(d) {
+  localStorage.setItem('iit_grind', JSON.stringify(d));
+}
+function initData() {
+  let d = getData();
+  if (!d.streak) d.streak = 0;
+  if (!d.lastWorkoutDate) d.lastWorkoutDate = null;
+  if (!d.schedule) d.schedule = {}; // { 'Monday': { offDay: false, workouts: [] } }
+  if (!d.workoutLogs) d.workoutLogs = {}; // { 'YYYY-MM-DD': { sets: {wId: [{reps}]}, time: 'HH:MM:SS' } }
+  if (!d.musicFiles) d.musicFiles = []; // [{name, dataUrl}]
+  DAYS.forEach(day => {
+    if (!d.schedule[day]) d.schedule[day] = { offDay: false, workouts: [] };
+  });
+  saveData(d);
+  return d;
+}
+
+// =============================================
+// UTILS
+// =============================================
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2800);
+}
+
+function todayName() {
+  return DAYS[new Date().getDay() === 0 ? 6 : new Date().getDay() - 1];
+}
+
+function todayISO() {
+  const now = new Date();
+  return now.toISOString().split('T')[0];
+}
+
+function lastWeekISO() {
+  const d = new Date();
+  d.setDate(d.getDate() - 7);
+  return d.toISOString().split('T')[0];
+}
+
+function genId() {
+  return Math.random().toString(36).slice(2, 9);
+}
+
+// =============================================
+// SCREEN ROUTING
+// =============================================
+let currentScreen = 'home';
+function showScreen(name) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById(name + '-screen').classList.add('active');
+  document.getElementById('nav-' + name).classList.add('active');
+  currentScreen = name;
+  if (name === 'home') renderHome();
+  if (name === 'sched') renderSched();
+  if (name === 'workout') renderWorkout();
+}
+
+// =============================================
+// HOME SCREEN
+// =============================================
+const QUOTES = [
+  ["The gates of IIT Bombay don't open for the weak. Every rep is a brick they can't climb.", "— Your Future Self"],
+  ["JEE will test your mind. Start building the body that carries it.", "— The Grind"],
+  ["Consistency beats intensity. Show up every single day.", "— IIT Philosophy"],
+  ["Your classmates are sleeping. You're sweating. That's the difference.", "— Pre-IIT Mentality"],
+  ["Pain is temporary. An IIT degree is forever. So is a strong body.", "— The Dumbbell Speaks"],
+];
+
+function renderHome() {
+  const d = initData();
+  document.getElementById('streak-count').textContent = d.streak;
+  document.getElementById('streak-sub').textContent =
+    d.lastWorkoutDate === todayISO() ? 'Workout done today! 💪' :
+    d.streak > 0 ? 'Keep it going — workout today!' :
+    'Start your first workout!';
+
+  // Today info
+  const today = todayName();
+  const dayIdx = DAYS.indexOf(today);
+  document.getElementById('today-day-label').textContent = today + (d.schedule[today]?.offDay ? ' — Off Day 😴' : '');
+  const workouts = d.schedule[today]?.workouts || [];
+
+  if (d.schedule[today]?.offDay) {
+    document.getElementById('today-status').textContent = 'Rest Day';
+    document.getElementById('today-workouts-list').textContent = "Streak is safe — you've scheduled a rest day.";
+  } else if (workouts.length === 0) {
+    document.getElementById('today-status').textContent = 'No workouts yet';
+    document.getElementById('today-workouts-list').textContent = 'Add workouts in the Schedule tab.';
+  } else {
+    document.getElementById('today-status').textContent = workouts.length + ' workout' + (workouts.length > 1 ? 's' : '') + ' planned';
+    document.getElementById('today-workouts-list').textContent = workouts.map(w => w.name).join(' · ');
+  }
+
+  // Quote
+  const q = QUOTES[new Date().getDay() % QUOTES.length];
+  document.getElementById('daily-quote').innerHTML = `"${q[0]}" <span>${q[1]}</span>`;
+}
+
+// =============================================
+// SCHEDULE SCREEN
+// =============================================
+let selectedDay = todayName();
+
+function renderSched() {
+  renderDayBar();
+  renderDayContent();
+}
+
+function renderDayBar() {
+  const d = getData();
+  const bar = document.getElementById('day-scroll-bar');
+  bar.innerHTML = '';
+  DAYS.forEach((day, i) => {
+    const pill = document.createElement('div');
+    pill.className = 'day-pill' +
+      (day === selectedDay ? ' active' : '') +
+      (d.schedule[day]?.offDay ? ' off-day' : '') +
+      (d.schedule[day]?.workouts?.length > 0 ? ' has-workouts' : '');
+    pill.innerHTML = `<span class="day-letter">${DAY_SHORT[i]}</span><span class="day-dot"></span>`;
+    pill.onclick = () => { selectedDay = day; renderSched(); };
+    bar.appendChild(pill);
+  });
+}
+
+function renderDayContent() {
+  const d = getData();
+  const dayData = d.schedule[selectedDay];
+  const content = document.getElementById('sched-day-content');
+
+  let html = `
+    <div class="sched-day-header">
+      <div class="sched-day-title">${selectedDay}</div>
+      <div class="off-day-toggle" onclick="toggleOffDay()">
+        <span>${dayData.offDay ? 'Off Day' : 'Active'}</span>
+        <div class="toggle-switch ${dayData.offDay ? 'on' : ''}"></div>
+      </div>
+    </div>
+  `;
+
+  // Last week log for this day of week — find the ISO date 7 days ago that matches this weekday
+  const lastWeekDate = getLastWeekDateForDay(selectedDay);
+  const lastWeekLog = lastWeekDate ? (d.workoutLogs[lastWeekDate] || null) : null;
+
+  if (dayData.offDay) {
+    html += `<div class="empty-state"><div class="big-icon">😴</div><h3>Rest Day</h3><p>Streak is safe on this day.</p></div>`;
+  } else {
+    dayData.workouts.forEach((w, wi) => {
+      const lwSets = lastWeekLog?.sets?.[w.id]?.length || 0;
+      const lwReps = lastWeekLog?.sets?.[w.id] ? Math.max(...lastWeekLog.sets[w.id].map(s => parseInt(s.reps) || 0)) : 0;
+      const lwTime = lastWeekLog?.time || '—';
+      html += `
+        <div class="sched-workout-card" id="sched-card-${w.id}">
+          <div class="sched-workout-name">
+            <input type="text" value="${escapeHtml(w.name)}" placeholder="Exercise name" 
+              onchange="updateWorkoutName('${w.id}', this.value)" 
+              oninput="updateWorkoutName('${w.id}', this.value)">
+            <button class="delete-btn" onclick="deleteWorkout('${w.id}')">✕</button>
+          </div>
+          <div class="sched-row">
+            <div class="sched-field">
+              <label>Goal Reps</label>
+              <input type="number" value="${w.goalReps || ''}" placeholder="12" min="0"
+                onchange="updateWorkoutGoal('${w.id}', 'goalReps', this.value)">
+            </div>
+            <div class="sched-field">
+              <label>Goal Sets</label>
+              <input type="number" value="${w.goalSets || ''}" placeholder="3" min="0"
+                onchange="updateWorkoutGoal('${w.id}', 'goalSets', this.value)">
+            </div>
+          </div>
+          <div class="last-week-info">
+            <div class="lw-chip"><div class="lw-label">Last Wk Reps</div><div class="lw-val">${lwReps > 0 ? lwReps : '—'}</div></div>
+            <div class="lw-chip"><div class="lw-label">Last Wk Sets</div><div class="lw-val">${lwSets > 0 ? lwSets : '—'}</div></div>
+            <div class="lw-chip"><div class="lw-label">Last Wk Time</div><div class="lw-val" style="font-size:11px">${lwTime}</div></div>
+          </div>
+          <div class="note-field">
+            <label>Note to self</label>
+            <textarea placeholder="e.g. Focus on form, slow eccentric..." 
+              onchange="updateWorkoutNote('${w.id}', this.value)">${escapeHtml(w.note || '')}</textarea>
+          </div>
+        </div>
+      `;
+    });
+
+    html += `<div class="add-workout-btn" onclick="addWorkout()">＋ Add Workout</div>`;
+  }
+
+  content.innerHTML = html;
+}
+
+function getLastWeekDateForDay(dayName) {
+  const dayIdx = DAYS.indexOf(dayName);
+  const today = new Date();
+  const todayIdx = today.getDay() === 0 ? 6 : today.getDay() - 1;
+  const diff = todayIdx - dayIdx;
+  const targetDate = new Date();
+  targetDate.setDate(today.getDate() - diff - 7);
+  return targetDate.toISOString().split('T')[0];
+}
+
+function toggleOffDay() {
+  const d = getData();
+  d.schedule[selectedDay].offDay = !d.schedule[selectedDay].offDay;
+  saveData(d);
+  renderSched();
+}
+
+function addWorkout() {
+  const d = getData();
+  d.schedule[selectedDay].workouts.push({
+    id: genId(),
+    name: 'New Exercise',
+    goalReps: '',
+    goalSets: '',
+    note: ''
+  });
+  saveData(d);
+  renderDayContent();
+}
+
+function deleteWorkout(id) {
+  const d = getData();
+  d.schedule[selectedDay].workouts = d.schedule[selectedDay].workouts.filter(w => w.id !== id);
+  saveData(d);
+  renderDayContent();
+}
+
+function updateWorkoutName(id, val) {
+  const d = getData();
+  const w = d.schedule[selectedDay].workouts.find(w => w.id === id);
+  if (w) w.name = val;
+  saveData(d);
+}
+
+function updateWorkoutGoal(id, field, val) {
+  const d = getData();
+  const w = d.schedule[selectedDay].workouts.find(w => w.id === id);
+  if (w) w[field] = val;
+  saveData(d);
+}
+
+function updateWorkoutNote(id, val) {
+  const d = getData();
+  const w = d.schedule[selectedDay].workouts.find(w => w.id === id);
+  if (w) w.note = val;
+  saveData(d);
+}
+
+function escapeHtml(str) {
+  return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+// =============================================
+// WORKOUT SCREEN
+// =============================================
+// workoutState: { [workoutId]: { sets: [{reps}], repsInput, setsInput } }
+let workoutState = {};
+
+function renderWorkout() {
+  const d = getData();
+  const today = todayName();
+  const workouts = d.schedule[today]?.workouts || [];
+  const lastWeekDate = getLastWeekDateForDay(today);
+  const lastWeekLog = lastWeekDate ? (d.workoutLogs[lastWeekDate] || null) : null;
+
+  document.getElementById('workout-day-label').textContent = today + ' — Workouts';
+
+  const list = document.getElementById('workout-list');
+
+  if (workouts.length === 0) {
+    list.innerHTML = `<div class="empty-state">
+      <div class="big-icon">💪</div>
+      <h3>Nothing Scheduled</h3>
+      <p>Add exercises for ${today} in the Schedule tab first.</p>
+    </div>`;
+    return;
+  }
+
+  // Init state for new workouts
+  workouts.forEach(w => {
+    if (!workoutState[w.id]) {
+      workoutState[w.id] = { sets: [], repsInput: 0, setsCount: 0 };
+    }
+  });
+
+  list.innerHTML = workouts.map(w => {
+    const state = workoutState[w.id];
+    const lwSets = lastWeekLog?.sets?.[w.id]?.length || 0;
+    const lwReps = lastWeekLog?.sets?.[w.id] ? Math.max(...lastWeekLog.sets[w.id].map(s => parseInt(s.reps) || 0)) : 0;
+
+    const setsCapsules = state.sets.map((s, i) => `
+      <div class="set-capsule">
+        <span class="set-num">Set ${i+1}</span>
+        <span class="set-reps-label">Reps:</span>
+        <input class="set-reps-input" type="number" value="${s.reps || ''}" min="0"
+          onchange="updateSetReps('${w.id}', ${i}, this.value)">
+      </div>
+    `).join('');
+
+    return `
+      <div class="active-workout-card">
+        <div class="awc-header">
+          <div class="awc-name">${escapeHtml(w.name)}</div>
+          <div class="awc-meta">
+            ${w.goalReps ? `<div class="awc-chip">Goal: <strong>${w.goalReps} reps × ${w.goalSets || '?'} sets</strong></div>` : ''}
+            ${lwReps > 0 ? `<div class="awc-chip">Last Wk: <strong>${lwReps}r × ${lwSets}s</strong></div>` : ''}
+          </div>
+        </div>
+        <div class="awc-counters">
+          <div class="counter-group">
+            <div class="counter-label">Sets Done</div>
+            <div class="counter-row">
+              <button class="counter-btn" onclick="changeCounter('${w.id}', 'sets', -1)">−</button>
+              <span class="counter-value" id="sets-val-${w.id}">${state.setsCount}</span>
+              <button class="counter-btn" onclick="changeCounter('${w.id}', 'sets', 1)">＋</button>
+            </div>
+          </div>
+          <div class="counter-group">
+            <div class="counter-label">Reps per Set</div>
+            <div class="counter-row">
+              <button class="counter-btn" onclick="changeCounter('${w.id}', 'reps', -1)">−</button>
+              <span class="counter-value" id="reps-val-${w.id}">${state.repsInput}</span>
+              <button class="counter-btn" onclick="changeCounter('${w.id}', 'reps', 1)">＋</button>
+            </div>
+          </div>
+        </div>
+        <div class="awc-sets" id="sets-area-${w.id}">
+          ${state.sets.length > 0 ? `<div class="sets-title">SET LOG</div>` : ''}
+          ${setsCapsules}
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+function changeCounter(wId, type, delta) {
+  if (!workoutState[wId]) workoutState[wId] = { sets: [], repsInput: 0, setsCount: 0 };
+  const state = workoutState[wId];
+
+  if (type === 'reps') {
+    state.repsInput = Math.max(0, (state.repsInput || 0) + delta);
+    const el = document.getElementById('reps-val-' + wId);
+    if (el) el.textContent = state.repsInput;
+  } else {
+    const newSets = Math.max(0, (state.setsCount || 0) + delta);
+    if (newSets > state.setsCount) {
+      // Adding a set
+      state.sets.push({ reps: state.repsInput });
+      state.setsCount = newSets;
+      refreshSetsArea(wId, state);
+    } else if (newSets < state.setsCount) {
+      // Removing a set
+      state.sets.pop();
+      state.setsCount = newSets;
+      refreshSetsArea(wId, state);
+    }
+    const el = document.getElementById('sets-val-' + wId);
+    if (el) el.textContent = state.setsCount;
+  }
+}
+
+function refreshSetsArea(wId, state) {
+  const area = document.getElementById('sets-area-' + wId);
+  if (!area) return;
+  area.innerHTML = state.sets.length > 0 ? '<div class="sets-title">SET LOG</div>' : '';
+  state.sets.forEach((s, i) => {
+    const div = document.createElement('div');
+    div.className = 'set-capsule';
+    div.innerHTML = `
+      <span class="set-num">Set ${i+1}</span>
+      <span class="set-reps-label">Reps:</span>
+      <input class="set-reps-input" type="number" value="${s.reps || ''}" min="0"
+        onchange="updateSetReps('${wId}', ${i}, this.value)">
+    `;
+    area.appendChild(div);
+  });
+}
+
+function updateSetReps(wId, setIdx, val) {
+  if (workoutState[wId]?.sets?.[setIdx] !== undefined) {
+    workoutState[wId].sets[setIdx].reps = parseInt(val) || 0;
+  }
+}
+
+function endWorkout() {
+  const d = getData();
+  const today = todayName();
+  const todayDate = todayISO();
+
+  // Save workout log
+  if (!d.workoutLogs[todayDate]) d.workoutLogs[todayDate] = { sets: {}, time: null };
+
+  const workouts = d.schedule[today]?.workouts || [];
+  workouts.forEach(w => {
+    const state = workoutState[w.id];
+    if (state) {
+      d.workoutLogs[todayDate].sets[w.id] = state.sets.length > 0 ? state.sets : [{ reps: state.repsInput }];
+    }
+  });
+
+  // Save stopwatch time
+  d.workoutLogs[todayDate].time = document.getElementById('sw-display').textContent;
+
+  // Update streak
+  const last = d.lastWorkoutDate;
+  const yesterday = new Date();
+  yesterday.setDate(yesterday.getDate() - 1);
+  const yesterdayISO = yesterday.toISOString().split('T')[0];
+
+  if (last === todayDate) {
+    // Already counted today
+  } else if (last === yesterdayISO || d.streak === 0) {
+    d.streak += 1;
+  } else {
+    // Check if gap days were all off days
+    d.streak = checkStreakWithOffDays(d, last, todayDate);
+  }
+  d.lastWorkoutDate = todayDate;
+
+  saveData(d);
+
+  // Reset state
+  workoutState = {};
+  stopStopwatch();
+
+  showToast('🔥 Workout saved! Streak: ' + d.streak + ' days');
+  showScreen('home');
+}
+
+function checkStreakWithOffDays(d, lastDate, todayDate) {
+  // Check every day between lastDate and todayDate — if all are off days, streak continues
+  if (!lastDate) return 1;
+  const start = new Date(lastDate);
+  const end = new Date(todayDate);
+  start.setDate(start.getDate() + 1);
+  let allOff = true;
+  while (start < end) {
+    const dayName = DAYS[start.getDay() === 0 ? 6 : start.getDay() - 1];
+    if (!d.schedule[dayName]?.offDay) { allOff = false; break; }
+    start.setDate(start.getDate() + 1);
+  }
+  return allOff ? (d.streak + 1) : 1;
+}
+
+// =============================================
+// STOPWATCH
+// =============================================
+let swInterval = null;
+let swSeconds = 0;
+let swRunning = false;
+
+function toggleStopwatch() {
+  if (swRunning) {
+    clearInterval(swInterval);
+    swRunning = false;
+    document.getElementById('sw-toggle').textContent = '▶';
+  } else {
+    swInterval = setInterval(() => {
+      swSeconds++;
+      updateSwDisplay();
+    }, 1000);
+    swRunning = true;
+    document.getElementById('sw-toggle').textContent = '⏸';
+  }
+}
+
+function stopStopwatch() {
+  clearInterval(swInterval);
+  swRunning = false;
+  document.getElementById('sw-toggle').textContent = '▶';
+}
+
+function resetStopwatch() {
+  stopStopwatch();
+  swSeconds = 0;
+  updateSwDisplay();
+}
+
+function updateSwDisplay() {
+  const h = String(Math.floor(swSeconds / 3600)).padStart(2, '0');
+  const m = String(Math.floor((swSeconds % 3600) / 60)).padStart(2, '0');
+  const s = String(swSeconds % 60).padStart(2, '0');
+  document.getElementById('sw-display').textContent = `${h}:${m}:${s}`;
+}
+
+// =============================================
+// MUSIC PLAYER
+// =============================================
+let musicTracks = []; // {name, url}
+let currentTrack = 0;
+let musicPlaying = false;
+const audioPlayer = document.getElementById('audio-player');
+
+// Load saved tracks from localStorage (IndexedDB-like approach using base64)
+function loadSavedMusic() {
+  try {
+    const saved = JSON.parse(localStorage.getItem('iit_music') || '[]');
+    musicTracks = saved;
+    if (musicTracks.length > 0) setTrack(0);
+  } catch(e) { musicTracks = []; }
+}
+
+function saveMusic() {
+  try {
+    // Only save names and urls (blob urls won't persist, data urls will if small enough)
+    const toSave = musicTracks.map(t => ({ name: t.name, url: t.url }));
+    localStorage.setItem('iit_music', JSON.stringify(toSave));
+  } catch(e) {
+    // Storage full — just keep in memory
+    console.warn('Music storage full, keeping in memory only');
+  }
+}
+
+function loadMusicFiles(event) {
+  const files = Array.from(event.target.files);
+  files.forEach(file => {
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      musicTracks.push({ name: file.name.replace(/\.[^.]+$/, ''), url: e.target.result });
+      saveMusic();
+      if (musicTracks.length === 1) setTrack(0);
+      showToast('🎵 Added: ' + file.name.replace(/\.[^.]+$/, ''));
+    };
+    reader.readAsDataURL(file);
+  });
+  event.target.value = '';
+}
+
+function setTrack(idx) {
+  if (musicTracks.length === 0) return;
+  currentTrack = (idx + musicTracks.length) % musicTracks.length;
+  const track = musicTracks[currentTrack];
+  audioPlayer.src = track.url;
+  document.getElementById('music-track-name').textContent = track.name;
+  if (musicPlaying) audioPlayer.play();
+}
+
+function toggleMusic() {
+  if (musicTracks.length === 0) { showToast('Add a song first!'); return; }
+  if (musicPlaying) {
+    audioPlayer.pause();
+    musicPlaying = false;
+    document.getElementById('music-play-btn').textContent = '▶';
+    document.getElementById('music-icon-btn').classList.remove('playing');
+  } else {
+    audioPlayer.play();
+    musicPlaying = true;
+    document.getElementById('music-play-btn').textContent = '⏸';
+    document.getElementById('music-icon-btn').classList.add('playing');
+  }
+}
+
+function prevTrack() { setTrack(currentTrack - 1); }
+function nextTrack() { setTrack(currentTrack + 1); }
+
+audioPlayer.addEventListener('ended', () => {
+  if (musicTracks.length > 1) { nextTrack(); }
+  else { musicPlaying = false; document.getElementById('music-play-btn').textContent = '▶'; }
+});
+
+audioPlayer.addEventListener('timeupdate', () => {
+  if (audioPlayer.duration) {
+    const pct = (audioPlayer.currentTime / audioPlayer.duration) * 100;
+    document.getElementById('music-progress-fill').style.width = pct + '%';
+  }
+});
+
+function seekMusic(e) {
+  const bar = document.getElementById('music-progress-bar');
+  const pct = e.offsetX / bar.offsetWidth;
+  if (audioPlayer.duration) audioPlayer.currentTime = pct * audioPlayer.duration;
+}
+
+function toggleMusicPanel() {
+  const panel = document.getElementById('music-panel');
+  panel.classList.toggle('open');
+}
+
+// =============================================
+// INIT
+// =============================================
+initData();
+loadSavedMusic();
+renderHome();
+</script>
+</body>
+</html>
